@@ -1,0 +1,294 @@
+﻿@page "/closed"
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<div class="battle-container">
+    <div class="game-area">
+        <!-- Enemy Section -->
+        <div class="enemy-section">
+            <h2>@currentEnemy.Name</h2>
+            <div class="health-bar-container">
+                <div class="health-bar" id="enemyHealthBar" style="width: @enemyHealthPercent%"></div>
+            </div>
+            <p class="health-text">HP: @enemyHealth / @currentEnemy.MaxHealth</p>
+            <div class="enemy-sprite" id="enemySprite">
+                <div class="enemy-image">👾</div>
+            </div>
+        </div>
+
+        <!-- Player Section -->
+        <div class="player-section">
+            <h3>Your Progress</h3>
+            <p>Checkpoint: @currentCheckpoint / @totalCheckpoints</p>
+            <p>Score: @playerScore</p>
+        </div>
+
+        <!-- Question Section -->
+        <div class="question-section">
+            @if (gameState == GameState.Playing)
+            {
+                <div class="question-card">
+                    <span class="category-badge">@currentQuestion.Category</span>
+                    <h3>@currentQuestion.Text</h3>
+
+                    @if (currentQuestion.Type == QuestionType.MultipleChoice)
+                    {
+                        <div class="options-grid">
+                            @foreach (var option in currentQuestion.Options)
+                            {
+                                <button class="option-btn" @onclick="() => SubmitAnswer(option)">
+                                    @option
+                                </button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="input-section">
+                            <input type="text" @bind="userAnswer" @bind:event="oninput"
+                                   placeholder="Type your answer..."
+                                   @onkeypress="HandleKeyPress"
+                                   class="answer-input" />
+                            <button class="submit-btn" @onclick="() => SubmitAnswer(userAnswer)">
+                                ⚔️ Attack!
+                            </button>
+                        </div>
+                    }
+                </div>
+
+                @if (!string.IsNullOrEmpty(feedbackMessage))
+                {
+                    <div class="feedback-message @feedbackClass" id="feedbackMessage">
+                        @feedbackMessage
+                    </div>
+                }
+            }
+            else if (gameState == GameState.CheckpointReached)
+            {
+                <div class="checkpoint-card">
+                    <h2>🎉 Checkpoint @currentCheckpoint Completed!</h2>
+                    <p>Great job! Ready for the next challenge?</p>
+                    <button class="continue-btn" @onclick="NextCheckpoint">Continue →</button>
+                </div>
+            }
+            else if (gameState == GameState.GameComplete)
+            {
+                <div class="victory-card">
+                    <h1>🏆 Congratulations!</h1>
+                    <p>You've completed all checkpoints!</p>
+                    <p>Final Score: @playerScore</p>
+                    <button class="certificate-btn" @onclick="GenerateCertificate">
+                        📜 Get Certificate
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    // Game State
+    private GameState gameState = GameState.Playing;
+    private int currentCheckpoint = 1;
+    private int totalCheckpoints = 3;
+    private int playerScore = 0;
+
+    // Enemy
+    private Enemy currentEnemy = new Enemy { Name = "Code Bug", MaxHealth = 100 };
+    private int enemyHealth = 100;
+    private double enemyHealthPercent => (double)enemyHealth / currentEnemy.MaxHealth * 100;
+
+    // Question
+    private Question currentQuestion;
+    private string userAnswer = "";
+    private string feedbackMessage = "";
+    private string feedbackClass = "";
+
+    // Sample Questions Bank
+    private List<Question> questionsBank = new();
+    private int currentQuestionIndex = 0;
+
+    protected override void OnInitialized()
+    {
+        LoadQuestions();
+        LoadNextQuestion();
+    }
+
+    private void LoadQuestions()
+    {
+        questionsBank = new List<Question>
+        {
+            new Question
+            {
+                Text = "What does 'OOP' stand for in programming?",
+                CorrectAnswer = "Object-Oriented Programming",
+                Category = "Programming",
+                Type = QuestionType.MultipleChoice,
+                Options = new List<string> { "Object-Oriented Programming", "Open-Output Protocol", "Optimized Operation Process", "Online Operating Platform" },
+                Damage = 25
+            },
+            new Question
+            {
+                Text = "Which keyword is used to create a class in C#?",
+                CorrectAnswer = "class",
+                Category = "Programming",
+                Type = QuestionType.FreeText,
+                Damage = 20
+            },
+            new Question
+            {
+                Text = "What is the default port for HTTP?",
+                CorrectAnswer = "80",
+                Category = "Networking",
+                Type = QuestionType.FreeText,
+                Damage = 15
+            },
+            new Question
+            {
+                Text = "Which data structure uses LIFO (Last In, First Out)?",
+                CorrectAnswer = "Stack",
+                Category = "Data Structures",
+                Type = QuestionType.MultipleChoice,
+                Options = new List<string> { "Queue", "Stack", "Array", "Linked List" },
+                Damage = 20
+            },
+            new Question
+            {
+                Text = "What does SQL stand for?",
+                CorrectAnswer = "Structured Query Language",
+                Category = "Database",
+                Type = QuestionType.MultipleChoice,
+                Options = new List<string> { "Structured Query Language", "Simple Question Language", "Standard Query Logic", "System Query Language" },
+                Damage = 25
+            }
+        };
+    }
+
+    private void LoadNextQuestion()
+    {
+        if (currentQuestionIndex < questionsBank.Count)
+        {
+            currentQuestion = questionsBank[currentQuestionIndex];
+            userAnswer = "";
+            feedbackMessage = "";
+        }
+        else
+        {
+      
+        }
+    }
+
+    private async void SubmitAnswer(string answer)
+    {
+        if (string.IsNullOrWhiteSpace(answer)) return;
+
+        bool isCorrect = answer.Trim().Equals(currentQuestion.CorrectAnswer, StringComparison.OrdinalIgnoreCase);
+
+        if (isCorrect)
+        {
+            // Correct answer - Deal damage!
+            feedbackMessage = "🎯 Correct! Critical Hit!";
+            feedbackClass = "feedback-correct";
+
+            int damage = currentQuestion.Damage;
+            enemyHealth = Math.Max(0, enemyHealth - damage);
+            playerScore += damage * 10;
+
+            // Trigger animations
+            await JS.InvokeVoidAsync("triggerHitAnimation");
+            await JS.InvokeVoidAsync("updateHealthBar", enemyHealthPercent);
+
+            // Check if enemy defeated
+            if (enemyHealth <= 0)
+            {
+                await JS.InvokeVoidAsync("triggerDefeatAnimation");
+                await Task.Delay(1000);
+                gameState = GameState.CheckpointReached;
+            }
+            else
+            {
+                await Task.Delay(1500);
+                currentQuestionIndex++;
+                LoadNextQuestion();
+            }
+        }
+        else
+        {
+            // Wrong answer
+            feedbackMessage = "❌ Incorrect! The enemy blocks your attack!";
+            feedbackClass = "feedback-wrong";
+            await JS.InvokeVoidAsync("triggerMissAnimation");
+
+            await Task.Delay(1500);
+            feedbackMessage = "";
+        }
+
+        StateHasChanged();
+    }
+
+    private void HandleKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            SubmitAnswer(userAnswer);
+        }
+    }
+
+    private void NextCheckpoint()
+    {
+        currentCheckpoint++;
+
+        if (currentCheckpoint > totalCheckpoints)
+        {
+            gameState = GameState.GameComplete;
+        }
+        else
+        {
+            // Reset for next checkpoint
+            currentEnemy = new Enemy { Name = $"Level {currentCheckpoint} Boss", MaxHealth = 100 + (currentCheckpoint * 20) };
+            enemyHealth = currentEnemy.MaxHealth;
+            currentQuestionIndex = 0;
+            LoadQuestions(); // In real app, load different questions per checkpoint
+            LoadNextQuestion();
+            gameState = GameState.Playing;
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task GenerateCertificate()
+    {
+        await JS.InvokeVoidAsync("alert", "Certificate generation would happen here! 🎓");
+        // In real implementation, call API to generate PDF certificate
+    }
+
+    // Models
+    public class Question
+    {
+        public string? Text { get; set; }
+        public string? CorrectAnswer { get; set; }
+        public string? Category { get; set; }
+        public QuestionType Type { get; set; }
+        public List<string> Options { get; set; } = new();
+        public int Damage { get; set; }
+    }
+
+    public class Enemy
+    {
+        public string? Name { get; set; }
+        public int MaxHealth { get; set; }
+    }
+
+    public enum QuestionType
+    {
+        FreeText,
+        MultipleChoice
+    }
+
+    public enum GameState
+    {
+        Playing,
+        CheckpointReached,
+        GameComplete
+    }
+}

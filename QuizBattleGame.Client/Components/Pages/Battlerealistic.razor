@@ -1,0 +1,547 @@
+﻿@page "/battle"
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<div class="battle-container" id="battleContainer">
+    <!-- Parallax Background Layers -->
+    <div class="background-layer sky" id="skyLayer"></div>
+    <div class="background-layer mountains" id="mountainsLayer"></div>
+    <div class="background-layer trees" id="treesLayer"></div>
+    <div class="background-layer ground" id="groundLayer"></div>
+
+    <!-- Stage Progress Path -->
+    <div class="stage-path">
+        <div class="path-road"></div>
+        @for (int i = 1; i <= totalStages; i++)
+        {
+            <div class="stage-node @(i <= currentStage ? "completed" : "") @(i == currentStage ? "active" : "")"
+                 style="left: @((i - 1) * (100.0 / (totalStages - 1)))%">
+                <div class="node-circle">
+                    @if (i < currentStage)
+                    {
+                        <span class="checkmark">✓</span>
+                    }
+                    else if (i == currentStage)
+                    {
+                        <div class="current-marker"></div>
+                    }
+                    else
+                    {
+                        <span class="stage-num">@i</span>
+                    }
+                </div>
+                <div class="node-label">@stages[i - 1].Name</div>
+                <div class="stage-icon">@stages[i - 1].Icon</div>
+            </div>
+        }
+    </div>
+
+    <!-- Character Sprite -->
+    <div class="character-container" id="characterContainer" style="left: @characterPosition%">
+        <div class="character-sprite @(isWalking ? "walking" : "idle")" id="characterSprite">
+            <div class="sprite-shadow"></div>
+            <div class="sprite-body">
+                <div class="sprite-head"></div>
+                <div class="sprite-torso"></div>
+                <div class="sprite-legs">
+                    <div class="leg left"></div>
+                    <div class="leg right"></div>
+                </div>
+                <div class="sprite-arms">
+                    <div class="arm left"></div>
+                    <div class="arm right"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-area">
+        <!-- Current Stage Info -->
+        <div class="stage-info">
+            <div class="stage-header">
+                <div class="stage-icon-large">@stages[currentStage - 1].Icon</div>
+                <div>
+                    <h2>@currentStageName</h2>
+                    <p class="stage-description">@currentStageDescription</p>
+                </div>
+            </div>
+            <div class="progress-stats">
+                <div class="stat-item">
+                    <span class="stat-icon">📝</span>
+                    <span>@currentQuestionInStage / @questionsPerStage</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-icon">⭐</span>
+                    <span>@playerScore pts</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Enemy Section -->
+        <div class="enemy-section">
+            <div class="enemy-nameplate">
+                <h3>@currentEnemy.Name</h3>
+                <div class="enemy-level">Lvl @currentStage</div>
+            </div>
+            <div class="health-bar-container">
+                <div class="health-bar" id="enemyHealthBar" style="width: @enemyHealthPercent%">
+                    <div class="health-bar-shine"></div>
+                </div>
+                <span class="health-text">@enemyHealth / @currentEnemy.MaxHealth HP</span>
+            </div>
+            <div class="enemy-sprite" id="enemySprite" @key="@($"enemy-stage-{currentStage}")">
+                <div class="enemy-container"
+                     data-enemy-type="@currentEnemy.Type">
+                    @if (currentEnemy.Type == "bug")
+                    {
+                        <div class="monster-bug">
+                            <div class="bug-body">
+                                <div class="bug-eye left"></div>
+                                <div class="bug-eye right"></div>
+                                <div class="bug-antenna left"></div>
+                                <div class="bug-antenna right"></div>
+                                <div class="bug-mouth"></div>
+                            </div>
+                            <div class="bug-legs">
+                                <div class="bug-leg" style="left: 10%; transform: rotate(-30deg);"></div>
+                                <div class="bug-leg" style="left: 30%; transform: rotate(-10deg);"></div>
+                                <div class="bug-leg" style="left: 70%; transform: rotate(10deg);"></div>
+                                <div class="bug-leg" style="left: 90%; transform: rotate(30deg);"></div>
+                            </div>
+                        </div>
+                    }
+                    else if (currentEnemy.Type == "ghost")
+                    {
+                        <div class="monster-ghost">
+                            <div class="ghost-body">
+                                <div class="ghost-eye left"></div>
+                                <div class="ghost-eye right"></div>
+                                <div class="ghost-mouth"></div>
+                                <div class="ghost-tail">
+                                    <div class="tail-wave"></div>
+                                    <div class="tail-wave"></div>
+                                    <div class="tail-wave"></div>
+                                </div>
+                            </div>
+                            <div class="ghost-aura"></div>
+                        </div>
+                    }
+                    else if (currentEnemy.Type == "slime")
+                    {
+                        <div class="monster-slime">
+                            <div class="slime-body">
+                                <div class="slime-eye left"></div>
+                                <div class="slime-eye right"></div>
+                                <div class="slime-shine"></div>
+                                <div class="slime-drip"></div>
+                            </div>
+                        </div>
+                    }
+                    else if (currentEnemy.Type == "demon")
+                    {
+                        <div class="monster-demon">
+                            <div class="demon-head">
+                                <div class="demon-horn left"></div>
+                                <div class="demon-horn right"></div>
+                                <div class="demon-eye left"></div>
+                                <div class="demon-eye right"></div>
+                                <div class="demon-mouth">
+                                    <div class="fang left"></div>
+                                    <div class="fang right"></div>
+                                </div>
+                            </div>
+                            <div class="demon-body"></div>
+                            <div class="demon-fire"></div>
+                        </div>
+                    }
+                    else if (currentEnemy.Type == "dragon")
+                    {
+                        <div class="monster-dragon">
+                            <div class="dragon-head">
+                                <div class="dragon-horn left"></div>
+                                <div class="dragon-horn right"></div>
+                                <div class="dragon-eye left"></div>
+                                <div class="dragon-eye right"></div>
+                                <div class="dragon-snout">
+                                    <div class="nostril left"></div>
+                                    <div class="nostril right"></div>
+                                </div>
+                                <div class="dragon-mouth">
+                                    <div class="tooth" style="left: 20%;"></div>
+                                    <div class="tooth" style="left: 40%;"></div>
+                                    <div class="tooth" style="left: 60%;"></div>
+                                    <div class="tooth" style="left: 80%;"></div>
+                                </div>
+                            </div>
+                            <div class="dragon-body"></div>
+                            <div class="dragon-wings">
+                                <div class="wing left"></div>
+                                <div class="wing right"></div>
+                            </div>
+                            <div class="dragon-flames"></div>
+                        </div>
+                    }
+                </div>
+                <div class="enemy-shadow"></div>
+                <div class="chaos-particles" id="chaosParticles"></div>
+            </div>
+        </div>
+
+        <!-- Question Section -->
+        <div class="question-section">
+            @if (gameState == GameState.Playing)
+            {
+                <div class="question-card">
+                    <div class="question-header">
+                        <span class="category-badge">@currentQuestion.Category</span>
+                        <span class="difficulty-badge">@currentQuestion.Difficulty</span>
+                    </div>
+                    <h3>@currentQuestion.Text</h3>
+
+                    @if (currentQuestion.Type == QuestionType.MultipleChoice)
+                    {
+                        <div class="options-grid">
+                            @foreach (var (option, index) in currentQuestion.Options.Select((o, i) => (o, i)))
+                            {
+                                <button class="option-btn" @onclick="() => SubmitAnswer(option)" disabled="@isProcessing">
+                                    <span class="option-letter">@((char)('A' + index))</span>
+                                    <span class="option-text">@option</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="input-section">
+                            <input type="text" @bind="userAnswer" @bind:event="oninput"
+                                   placeholder="Type your answer..."
+                                   @onkeypress="HandleKeyPress"
+                                   class="answer-input"
+                                   disabled="@isProcessing" />
+                            <button class="submit-btn" @onclick="() => SubmitAnswer(userAnswer)" disabled="@isProcessing">
+                                <span>⚔️</span> Attack!
+                            </button>
+                        </div>
+                    }
+                </div>
+
+                @if (!string.IsNullOrEmpty(feedbackMessage))
+                {
+                    <div class="feedback-message @feedbackClass" id="feedbackMessage">
+                        <div class="feedback-icon">@feedbackIcon</div>
+                        <div class="feedback-text">@feedbackMessage</div>
+                    </div>
+                }
+            }
+            else if (gameState == GameState.StageComplete)
+            {
+                <div class="stage-complete-card">
+                    <div class="victory-icon">🎉</div>
+                    <h2>Stage @currentStage Complete!</h2>
+                    <p class="defeat-text">@currentEnemy.Name has been defeated!</p>
+                    <div class="rewards">
+                        <div class="reward-item">
+                            <span class="reward-icon">💰</span>
+                            <span>+@stageBonus Bonus Points</span>
+                        </div>
+                    </div>
+                    <button class="continue-btn" @onclick="MoveToNextStage">
+                        <span>Continue Journey</span> →
+                    </button>
+                </div>
+            }
+            else if (gameState == GameState.GameComplete)
+            {
+                <div class="victory-card">
+                    <div class="trophy-icon">🏆</div>
+                    <h1>Quest Complete!</h1>
+                    <p class="victory-text">You've mastered all the stages!</p>
+                    <div class="final-stats">
+                        <div class="stat-box">
+                            <div class="stat-value">@playerScore</div>
+                            <div class="stat-label">Total Score</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value">@totalStages</div>
+                            <div class="stat-label">Stages Cleared</div>
+                        </div>
+                    </div>
+                    <button class="certificate-btn" @onclick="GenerateCertificate">
+                        📜 Claim Certificate
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    // Game State
+    private GameState gameState = GameState.Playing;
+    private int currentStage = 1;
+    private int totalStages = 5;
+    private int questionsPerStage = 3;
+    private int currentQuestionInStage = 1;
+    private int playerScore = 0;
+    private int stageBonus = 0;
+    private bool isProcessing = false;
+    private bool isWalking = false;
+
+    // Character position (0-100%)
+    private double characterPosition = 0;
+
+    // Stage Info
+    private string currentStageName = "";
+    private string currentStageDescription = "";
+
+    // Enemy
+    private Enemy currentEnemy;
+    private int enemyHealth = 100;
+    private double enemyHealthPercent => (double)enemyHealth / currentEnemy.MaxHealth * 100;
+
+    // Question
+    private Question currentQuestion;
+    private string userAnswer = "";
+    private string feedbackMessage = "";
+    private string feedbackClass = "";
+    private string feedbackIcon = "";
+
+    // Questions Bank
+    private List<Question> questionsBank = new();
+    private List<Question> currentStageQuestions = new();
+    private int currentQuestionIndex = 0;
+
+    // Stage Definitions
+    private List<StageInfo> stages = new();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await UpdateBackground(currentStage);
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        InitializeStages();
+        LoadStage(currentStage);
+    }
+
+    private void InitializeStages()
+    {
+        stages = new List<StageInfo>
+        {
+            new StageInfo { StageNumber = 1, Name = "Forest Path", Icon = "🌲", Description = "Begin your coding journey in the peaceful forest...", EnemyName = "Syntax Bug", EnemySprite = "🐛", EnemyHealth = 60, Background = "forest", EnemyType = "bug" },
+            new StageInfo { StageNumber = 2, Name = "Mountain Trail", Icon = "⛰️", Description = "Climb through the rocky mountains...", EnemyName = "Logic Ghost", EnemySprite = "👻", EnemyHealth = 80, Background = "mountain", EnemyType = "ghost" },
+            new StageInfo { StageNumber = 3, Name = "Desert Road", Icon = "🏜️", Description = "Cross the scorching desert sands...", EnemyName = "Memory Slime", EnemySprite = "💧", EnemyHealth = 100, Background = "desert", EnemyType = "slime" },
+            new StageInfo { StageNumber = 4, Name = "Ocean Shore", Icon = "🌊", Description = "Navigate the coastal database queries...", EnemyName = "SQL Demon", EnemySprite = "💉", EnemyHealth = 120, Background = "ocean", EnemyType = "demon" },
+            new StageInfo { StageNumber = 5, Name = "Castle Gates", Icon = "🏰", Description = "Face the final algorithm challenge...", EnemyName = "Big-O Dragon", EnemySprite = "🐉", EnemyHealth = 150, Background = "castle", EnemyType = "dragon" }
+        };
+
+        LoadAllQuestions();
+    }
+
+    private void LoadAllQuestions()
+    {
+        questionsBank = new List<Question>
+        {
+            // Stage 1 - Forest
+            new Question { Text = "What does 'var' keyword do in C#?", CorrectAnswer = "Declares a variable", Category = "Basics", Difficulty = "Easy", Type = QuestionType.MultipleChoice, Options = new List<string> { "Declares a variable", "Creates a function", "Imports a library", "Defines a class" }, Damage = 20, Stage = 1 },
+            new Question { Text = "Which symbol is used for comments in C#?", CorrectAnswer = "//", Category = "Syntax", Difficulty = "Easy", Type = QuestionType.FreeText, Damage = 20, Stage = 1 },
+            new Question { Text = "What is the default value of an int?", CorrectAnswer = "0", Category = "Data Types", Difficulty = "Easy", Type = QuestionType.FreeText, Damage = 20, Stage = 1 },
+
+            // Stage 2 - Mountain
+            new Question { Text = "Which is a value type in C#?", CorrectAnswer = "int", Category = "Types", Difficulty = "Medium", Type = QuestionType.MultipleChoice, Options = new List<string> { "string", "int", "object", "array" }, Damage = 25, Stage = 2 },
+            new Question { Text = "What keyword makes a variable constant?", CorrectAnswer = "const", Category = "Keywords", Difficulty = "Easy", Type = QuestionType.FreeText, Damage = 25, Stage = 2 },
+            new Question { Text = "Which type stores decimals?", CorrectAnswer = "float", Category = "Data Types", Difficulty = "Medium", Type = QuestionType.MultipleChoice, Options = new List<string> { "int", "bool", "float", "char" }, Damage = 30, Stage = 2 },
+
+            // Stage 3 - Desert
+            new Question { Text = "Which loop runs at least once?", CorrectAnswer = "do-while", Category = "Loops", Difficulty = "Medium", Type = QuestionType.MultipleChoice, Options = new List<string> { "for", "while", "do-while", "foreach" }, Damage = 30, Stage = 3 },
+            new Question { Text = "What keyword exits a loop early?", CorrectAnswer = "break", Category = "Control Flow", Difficulty = "Easy", Type = QuestionType.FreeText, Damage = 35, Stage = 3 },
+            new Question { Text = "Which loop iterates over collections?", CorrectAnswer = "foreach", Category = "Loops", Difficulty = "Medium", Type = QuestionType.FreeText, Damage = 35, Stage = 3 },
+
+            // Stage 4 - Ocean
+            new Question { Text = "What does SQL stand for?", CorrectAnswer = "Structured Query Language", Category = "Database", Difficulty = "Easy", Type = QuestionType.MultipleChoice, Options = new List<string> { "Structured Query Language", "Simple Question Language", "System Query Logic", "Standard Query List" }, Damage = 40, Stage = 4 },
+            new Question { Text = "Which command retrieves data?", CorrectAnswer = "SELECT", Category = "SQL", Difficulty = "Easy", Type = QuestionType.FreeText, Damage = 40, Stage = 4 },
+            new Question { Text = "Which JOIN returns all matches?", CorrectAnswer = "INNER JOIN", Category = "SQL", Difficulty = "Hard", Type = QuestionType.MultipleChoice, Options = new List<string> { "LEFT JOIN", "INNER JOIN", "RIGHT JOIN", "OUTER JOIN" }, Damage = 40, Stage = 4 },
+
+            // Stage 5 - Castle
+            new Question { Text = "What is O(1) complexity?", CorrectAnswer = "Constant", Category = "Algorithms", Difficulty = "Hard", Type = QuestionType.MultipleChoice, Options = new List<string> { "Linear", "Constant", "Logarithmic", "Quadratic" }, Damage = 50, Stage = 5 },
+            new Question { Text = "Fastest sorting on average?", CorrectAnswer = "Quick Sort", Category = "Algorithms", Difficulty = "Hard", Type = QuestionType.MultipleChoice, Options = new List<string> { "Bubble Sort", "Quick Sort", "Selection Sort", "Insertion Sort" }, Damage = 50, Stage = 5 },
+            new Question { Text = "What structure uses LIFO?", CorrectAnswer = "Stack", Category = "Data Structures", Difficulty = "Medium", Type = QuestionType.FreeText, Damage = 50, Stage = 5 }
+        };
+    }
+
+    private async Task UpdateBackground(int stage)
+    {
+        var stageInfo = stages[stage - 1];
+        await JS.InvokeVoidAsync("updateBackground", stageInfo.Background);
+    }
+
+    private void LoadStage(int stageNumber)
+    {
+        var stageInfo = stages[stageNumber - 1];
+
+        currentStageName = stageInfo.Name;
+        currentStageDescription = stageInfo.Description;
+
+        currentEnemy = new Enemy
+        {
+            Name = stageInfo.EnemyName,
+            MaxHealth = stageInfo.EnemyHealth,
+            Sprite = stageInfo.EnemySprite,
+            Type = stageInfo.EnemyType
+        };
+        enemyHealth = currentEnemy.MaxHealth;
+
+        currentStageQuestions = questionsBank.Where(q => q.Stage == stageNumber).ToList();
+        currentQuestionIndex = 0;
+        currentQuestionInStage = 1;
+
+        LoadNextQuestion();
+    }
+
+    private void LoadNextQuestion()
+    {
+        if (currentQuestionIndex < currentStageQuestions.Count)
+        {
+            currentQuestion = currentStageQuestions[currentQuestionIndex];
+            userAnswer = "";
+            feedbackMessage = "";
+        }
+    
+    }
+
+    private async void SubmitAnswer(string answer)
+    {
+        if (string.IsNullOrWhiteSpace(answer) || isProcessing) return;
+
+        isProcessing = true;
+        bool isCorrect = answer.Trim().Equals(currentQuestion.CorrectAnswer, StringComparison.OrdinalIgnoreCase);
+
+        if (isCorrect)
+        {
+            feedbackMessage = "Perfect! Keep moving!";
+            feedbackClass = "feedback-correct";
+            feedbackIcon = "✓";
+
+            int damage = currentQuestion.Damage;
+            enemyHealth = Math.Max(0, enemyHealth - damage);
+            playerScore += damage * 10;
+
+            await JS.InvokeVoidAsync("triggerHitAnimation");
+            await JS.InvokeVoidAsync("updateHealthBar", enemyHealthPercent);
+
+            isWalking = true;
+            StateHasChanged();
+            await WalkForward();
+            isWalking = false;
+
+            if (enemyHealth <= 0)
+            {
+                await JS.InvokeVoidAsync("triggerDefeatAnimation");
+                await Task.Delay(1000);
+                stageBonus = 500 * currentStage;
+                playerScore += stageBonus;
+                gameState = GameState.StageComplete;
+            }
+            else
+            {
+                await Task.Delay(800);
+                currentQuestionIndex++;
+                currentQuestionInStage++;
+                LoadNextQuestion();
+            }
+        }
+        else
+        {
+            feedbackMessage = "Not quite! Try again!";
+            feedbackClass = "feedback-wrong";
+            feedbackIcon = "✗";
+            await JS.InvokeVoidAsync("triggerMissAnimation");
+            await Task.Delay(1500);
+            feedbackMessage = "";
+        }
+
+        isProcessing = false;
+        StateHasChanged();
+    }
+
+    private async Task WalkForward()
+    {
+        double progressInStage = (double)currentQuestionInStage / questionsPerStage;
+        double stageProgress = (currentStage - 1 + progressInStage) / (totalStages - 1);
+        double targetPosition = stageProgress * 100;
+
+        await JS.InvokeVoidAsync("animateCharacterWalk", characterPosition, targetPosition);
+        characterPosition = targetPosition;
+    }
+
+    private void HandleKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !isProcessing)
+        {
+            SubmitAnswer(userAnswer);
+        }
+    }
+
+    private async Task MoveToNextStage()
+    {
+        currentStage++;
+
+        if (currentStage > totalStages)
+        {
+            gameState = GameState.GameComplete;
+        }
+        else
+        {
+            await UpdateBackground(currentStage);
+            gameState = GameState.Playing;
+            LoadStage(currentStage);
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task GenerateCertificate()
+    {
+        await JS.InvokeVoidAsync("alert", $"🎓 Certificate Generated!\n\nFinal Score: {playerScore} points\nStages Completed: {totalStages}");
+    }
+
+    public class Question
+    {
+        public string Text { get; set; }
+        public string CorrectAnswer { get; set; }
+        public string Category { get; set; }
+        public string Difficulty { get; set; }
+        public QuestionType Type { get; set; }
+        public List<string> Options { get; set; } = new();
+        public int Damage { get; set; }
+        public int Stage { get; set; }
+    }
+
+    public class Enemy
+    {
+        public string Name { get; set; }
+        public int MaxHealth { get; set; }
+        public string Sprite { get; set; }
+        public string Type { get; set; }
+    }
+
+    public class StageInfo
+    {
+        public int StageNumber { get; set; }
+        public string Name { get; set; }
+        public string Icon { get; set; }
+        public string Description { get; set; }
+        public string EnemyName { get; set; }
+        public string EnemySprite { get; set; }
+        public int EnemyHealth { get; set; }
+        public string Background { get; set; }
+        public string EnemyType { get; set; }
+    }
+
+    public enum QuestionType { FreeText, MultipleChoice }
+    public enum GameState { Playing, StageComplete, GameComplete }
+}
